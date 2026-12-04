@@ -24,10 +24,11 @@ export async function sendDoctorEmail({
   bookingDetails,
   recipientEmail,
   scanUrls
-}) {
+}, { keepalive = false } = {}) {
   try {
     const response = await fetch(`${EMAIL_API_URL}/api/send-email`, {
       method: 'POST',
+      keepalive,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         subjectLine,
