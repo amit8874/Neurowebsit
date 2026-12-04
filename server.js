@@ -9,6 +9,7 @@ import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { mountBookingPayments } from './booking-payments.js';
 
 dotenv.config();
 
@@ -43,7 +44,6 @@ const VALID_KEYS = [
   'blogs',
   'customSections',
   'galleryImages',
-  'bookings',
   'second_opinions'
 ];
 
@@ -300,35 +300,55 @@ app.post('/api/data/:key', async (req, res) => {
   }
 });
 
-// ─── GET /api/bookings ─────────────────────────────────────────────────────────
-// Returns list of confirmed bookings (date, timeSlot, consultationMode)
+// Only availability is public. Booking contact and payment details stay in the database.
 app.get('/api/bookings', async (req, res) => {
-  try {
-    const list = await readData('bookings');
-    res.json({ success: true, bookings: Array.isArray(list) ? list : [] });
-  } catch (err) {
-    console.error('❌ Failed to fetch bookings:', err.message);
-    res.status(500).json({ success: false, error: err.message });
+  const saved = await readData('bookings');
+  const bookings = Array.isArray(saved) ? saved : [];
+  res.json({
+    success: true,
+    bookings: bookings.map(({ date, timeSlot, consultationMode }) => ({ date, timeSlot, consultationMode }))
+  });
+});
+
+mountBookingPayments(app, {
+  async findSlot({ date, timeSlot }) {
+    return CmsData.exists({ key: 'bookings', data: { $elemMatch: { date, timeSlot } } });
+  },
+
+  async saveBooking(booking) {
+    // Ensure the existing bookings document is present before the conditional write.
+    try {
+      await CmsData.updateOne({ key: 'bookings' }, { $setOnInsert: { data: [] } }, { upsert: true });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+    }
+
+    const result = await CmsData.updateOne({
+      key: 'bookings',
+      $nor: [
+        { data: { $elemMatch: { date: booking.date, timeSlot: booking.timeSlot } } },
+        { 'data.paymentId': booking.paymentId },
+        { 'data.orderId': booking.orderId }
+      ]
+    }, {
+      $push: { data: { $each: [booking], $position: 0 } },
+      $set: { updatedAt: new Date() }
+    });
+    if (result.modifiedCount === 1) {
+      console.log('Verified appointment payment and saved booking');
+      return 'saved';
+    }
+
+    const prior = await CmsData.exists({
+      key: 'bookings',
+      data: { $elemMatch: { paymentId: booking.paymentId, orderId: booking.orderId } }
+    });
+    return prior ? 'existing' : 'unavailable';
   }
 });
 
-// ─── POST /api/bookings ────────────────────────────────────────────────────────
-// Add a confirmed booking to the bookings list in MongoDB
-app.post('/api/bookings', async (req, res) => {
-  try {
-    const newBooking = req.body;
-    if (!newBooking || !newBooking.date || !newBooking.timeSlot) {
-      return res.status(400).json({ success: false, error: 'Missing booking date or timeSlot' });
-    }
-    const existing = (await readData('bookings')) || [];
-    const updated = [newBooking, ...existing];
-    await writeData('bookings', updated);
-    console.log(`📅 [${new Date().toLocaleTimeString()}] Saved booking slot: ${newBooking.date} | ${newBooking.timeSlot} (${newBooking.consultationMode || 'consult'})`);
-    res.json({ success: true, count: updated.length });
-  } catch (err) {
-    console.error('❌ Failed to save booking:', err.message);
-    res.status(500).json({ success: false, error: err.message });
-  }
+app.post('/api/bookings', (_req, res) => {
+  res.status(410).json({ success: false, error: 'Refresh the page to use verified appointment checkout.' });
 });
 
 // ─── GET /api/second-opinions ──────────────────────────────────────────────────
