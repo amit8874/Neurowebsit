@@ -216,7 +216,12 @@ Please follow up with the patient at your earliest convenience.`;
       description: "Consultation Fee - Dr. Dewansh Mishra",
       image: "https://cdn-icons-png.flaticon.com/512/3774/3774299.png",
       handler: function (response) {
-        const paymentId = response.razorpay_payment_id || ('pay_' + Math.random().toString(36).substring(2, 12));
+        const paymentId = response.razorpay_payment_id;
+        if (!paymentId) {
+          setIsLoading(false);
+          alert('No payment reference was returned. Please contact the clinic before trying again.');
+          return;
+        }
         completeBookingProcess(paymentId);
       },
       prefill: {
@@ -260,7 +265,7 @@ Please follow up with the patient at your earliest convenience.`;
   };
 
   // On Successful Payment Completion
-  const completeBookingProcess = (paymentId) => {
+  const completeBookingProcess = async (paymentId) => {
     const bookingRecord = {
       id: 'DM-' + Math.floor(100000 + Math.random() * 900000),
       ...formData,
@@ -272,30 +277,41 @@ Please follow up with the patient at your earliest convenience.`;
       timestamp: new Date().toLocaleString()
     };
 
-    // Save to localStorage
+    try {
+      const response = await fetch(`${API_BASE}/api/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingRecord)
+      });
+      if (!response.ok || !(await response.json()).success) {
+        throw new Error('The booking server did not confirm the reservation.');
+      }
+    } catch (error) {
+      console.error('Failed to save booking:', error);
+      setConfirmedBooking({ ...bookingRecord, reservationFailed: true });
+      setIsLoading(false);
+      setStep(3);
+      return;
+    }
+
     try {
       const saved = JSON.parse(localStorage.getItem('dewansh_bookings') || '[]');
       localStorage.setItem('dewansh_bookings', JSON.stringify([bookingRecord, ...saved]));
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error('Failed to update local bookings:', error);
     }
 
-    // Immediately update local state so the slot is disabled right away
     setAllBookings(prev => [bookingRecord, ...prev]);
+    await notifyDoctorViaEmail(bookingRecord);
 
-    // Save to MongoDB backend /api/bookings
-    fetch(`${API_BASE}/api/bookings`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(bookingRecord)
-    }).catch(err => console.error('Failed to save booking to backend:', err));
-
-    // Send Doctor Email Notification
-    notifyDoctorViaEmail(bookingRecord);
-
-    setConfirmedBooking(bookingRecord);
-    setIsLoading(false);
-    setStep(3);
+    try {
+      sessionStorage.setItem('dewansh_booking_complete', '1');
+      window.location.assign('/booking-complete');
+    } catch {
+      setConfirmedBooking(bookingRecord);
+      setIsLoading(false);
+      setStep(3);
+    }
   };
 
   const handleResetAndClose = () => {
@@ -1035,7 +1051,7 @@ Please follow up with the patient at your earliest convenience.`;
 
             <div>
               <h3 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                Booking Confirmed & Fee Paid!
+                {confirmedBooking?.reservationFailed ? 'Payment received. Booking needs follow-up.' : 'Booking Confirmed & Fee Paid!'}
               </h3>
               <p style={{ fontSize: '0.875rem', color: '#10b981', fontWeight: 700, marginTop: '4px', margin: 0 }}>
                 Payment Successful ({confirmedBooking?.feePaid || `₹${fee}`}) • Ref: {confirmedBooking?.id}
@@ -1082,7 +1098,9 @@ Please follow up with the patient at your earliest convenience.`;
               textAlign: 'left',
               lineHeight: '1.5'
             }}>
-              <strong>Doctor Notified:</strong> Your appointment details and payment receipt have been confirmed. Dr. Dewansh Mishra and the clinical team will reach you shortly.
+              {confirmedBooking?.reservationFailed
+                  ? 'Please contact the clinic with the Razorpay payment ID shown above before attempting another payment.'
+                  : 'Your appointment and payment have been recorded. Please keep your payment reference for your records.'}
             </div>
 
             <button
