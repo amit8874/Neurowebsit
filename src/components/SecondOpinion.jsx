@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, FileText, Upload, Phone, Check, ArrowLeft, Send, Sparkles, Building2, Award, Clock, CreditCard, CheckCircle2, User, Loader2, ExternalLink, Trash2 } from 'lucide-react';
+import { ShieldCheck, FileText, FileArchive, Upload, Phone, Check, ArrowLeft, Send, Sparkles, Building2, Award, Clock, CreditCard, CheckCircle2, User, Loader2, ExternalLink, Trash2 } from 'lucide-react';
 import drDewanshImg from '../assets/dr.dewan.jpeg';
 import neuroReviewLogo from '../assets/neuroreview-logo.jpg';
 import { useData } from '../context/DataContext';
@@ -80,24 +80,39 @@ export default function SecondOpinion({ onBack }) {
     }
   };
 
+  const MAX_SCAN_SIZE_BYTES = 30 * 1024 * 1024; // 30 MB
+  const ALLOWED_SCAN_EXT_RE = /\.(pdf|jpe?g|png|docx?|zip)$/i;
+  const isZipFileName = (name = '') => name.toLowerCase().endsWith('.zip');
+
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files.length > 0) {
       const filesArray = Array.from(e.target.files);
-      const newEntries = filesArray.map((file) => ({
-        id: Math.random().toString(36).substring(2, 9),
-        file,
-        name: file.name,
-        sizeStr: (file.size / 1024 / 1024).toFixed(2) + ' MB',
-        url: null,
-        status: 'uploading',
-        errorMsg: ''
-      }));
+      const newEntries = filesArray.map((file) => {
+        let errorMsg = '';
+        if (!ALLOWED_SCAN_EXT_RE.test(file.name || '')) {
+          errorMsg = 'Unsupported file format. Allowed: PDF, JPG, PNG, DOC, DOCX, ZIP.';
+        } else if (file.size > MAX_SCAN_SIZE_BYTES) {
+          errorMsg = 'File exceeds 30 MB maximum size limit.';
+        }
+
+        return {
+          id: Math.random().toString(36).substring(2, 9),
+          file,
+          name: file.name,
+          sizeStr: (file.size / 1024 / 1024).toFixed(2) + ' MB',
+          url: null,
+          status: errorMsg ? 'error' : 'uploading',
+          errorMsg
+        };
+      });
 
       setSelectedFiles((prev) => [...prev, ...newEntries]);
 
-      // Upload each file to Cloudinary
+      // Upload each valid file to Cloudinary
       newEntries.forEach((entry) => {
-        uploadScanToCloud(entry.id, entry.file);
+        if (entry.status === 'uploading') {
+          uploadScanToCloud(entry.id, entry.file);
+        }
       });
 
       // Clear input so selecting the same file again triggers change
@@ -922,7 +937,7 @@ Please click the download link(s) above to view high-resolution scan reports and
                     <input
                       type="file"
                       multiple
-                      accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                      accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.zip,application/zip,application/x-zip-compressed"
                       onChange={handleFileChange}
                       style={{
                         position: 'absolute',
@@ -938,7 +953,7 @@ Please click the download link(s) above to view high-resolution scan reports and
                       Click to upload files or drag & drop
                     </p>
                     <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px', margin: 0 }}>
-                      PDF, JPG, PNG up to 25MB each
+                      PDF, JPG, PNG, DOC, ZIP up to 30MB each
                     </p>
                   </div>
 
@@ -956,7 +971,11 @@ Please click the download link(s) above to view high-resolution scan reports and
                           border: item.status === 'error' ? '1px solid #ef4444' : '1px solid var(--border-color)',
                           fontSize: '0.85rem'
                         }}>
-                          <FileText size={18} color="var(--accent-teal)" style={{ flexShrink: 0 }} />
+                          {isZipFileName(item.name) ? (
+                            <FileArchive size={18} color="var(--accent-teal)" style={{ flexShrink: 0 }} />
+                          ) : (
+                            <FileText size={18} color="var(--accent-teal)" style={{ flexShrink: 0 }} />
+                          )}
                           <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                             <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {item.name}
@@ -1000,7 +1019,7 @@ Please click the download link(s) above to view high-resolution scan reports and
                                 flexShrink: 0
                               }}
                             >
-                              <ExternalLink size={12} /> Preview
+                              <ExternalLink size={12} /> {isZipFileName(item.name) ? 'Download ZIP' : 'Preview'}
                             </a>
                           )}
 
@@ -1117,14 +1136,14 @@ Please click the download link(s) above to view high-resolution scan reports and
                           <li key={idx} style={{ marginBottom: '4px' }}>
                             <span>{f.name} ({f.sizeStr || (f.file ? (f.file.size / 1024 / 1024).toFixed(2) + ' MB' : '')})</span>
                             {f.url && (
-                              <a
-                                href={f.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ color: 'var(--accent-teal)', marginLeft: '8px', textDecoration: 'underline', fontWeight: 600 }}
-                              >
-                                [Preview Scan]
-                              </a>
+                                <a
+                                  href={f.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ color: 'var(--accent-teal)', marginLeft: '8px', textDecoration: 'underline', fontWeight: 600 }}
+                                >
+                                  [{isZipFileName(f.name) ? 'Download ZIP' : 'Preview Scan'}]
+                                </a>
                             )}
                           </li>
                         ))}
@@ -1239,7 +1258,7 @@ Please click the download link(s) above to view high-resolution scan reports and
                                 rel="noopener noreferrer"
                                 style={{ color: 'var(--accent-teal)', marginLeft: '8px', textDecoration: 'underline', fontWeight: 600 }}
                               >
-                                [View / Download Scan]
+                                [{isZipFileName(f.name) ? 'Download ZIP' : 'View / Download Scan'}]
                               </a>
                             )}
                           </li>

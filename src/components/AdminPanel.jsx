@@ -15,6 +15,7 @@ import {
   Star, 
   BookOpen, 
   FileText, 
+  FileArchive,
   Layers, 
   LogOut, 
   Plus, 
@@ -1198,7 +1199,9 @@ export default function AdminPanel({ onClose }) {
                             <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>No scans were attached to this submission.</p>
                           ) : (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                              {files.map((file, fIdx) => (
+                              {files.map((file, fIdx) => {
+                                const isZip = (file.name || '').toLowerCase().endsWith('.zip') || (file.url || '').toLowerCase().endsWith('.zip');
+                                return (
                                 <div
                                   key={fIdx}
                                   style={{
@@ -1214,11 +1217,28 @@ export default function AdminPanel({ onClose }) {
                                   }}
                                 >
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                                    <FileText size={18} color="#06b6d4" style={{ flexShrink: 0 }} />
+                                    {isZip ? (
+                                      <FileArchive size={18} color="#06b6d4" style={{ flexShrink: 0 }} />
+                                    ) : (
+                                      <FileText size={18} color="#06b6d4" style={{ flexShrink: 0 }} />
+                                    )}
                                     <div>
                                       <span style={{ fontWeight: '600', color: '#f8fafc', fontSize: '13.5px' }}>
                                         {file.name || `Scan_${fIdx + 1}`}
                                       </span>
+                                      {isZip && (
+                                        <span style={{
+                                          marginLeft: '8px',
+                                          fontSize: '11px',
+                                          fontWeight: '700',
+                                          color: '#38bdf8',
+                                          backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                                          padding: '2px 6px',
+                                          borderRadius: '4px'
+                                        }}>
+                                          ZIP
+                                        </span>
+                                      )}
                                       {file.size && (
                                         <span style={{ color: '#64748b', fontSize: '12px', marginLeft: '8px' }}>
                                           ({file.size})
@@ -1247,7 +1267,7 @@ export default function AdminPanel({ onClose }) {
                                           boxShadow: '0 2px 6px rgba(2, 132, 199, 0.3)'
                                         }}
                                       >
-                                        <Download size={14} /> View / Download Scan
+                                        <Download size={14} /> {isZip ? 'Download ZIP' : 'View / Download Scan'}
                                       </a>
                                       <a
                                         href={file.url}
@@ -1271,7 +1291,8 @@ export default function AdminPanel({ onClose }) {
                                     <span style={{ color: '#ef4444', fontSize: '12px' }}>Link unavailable</span>
                                   )}
                                 </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           )}
                         </div>

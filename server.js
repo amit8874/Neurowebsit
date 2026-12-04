@@ -90,7 +90,9 @@ const upload = multer({
   limits: { fileSize: 15 * 1024 * 1024 } // 15 MB max per image
 });
 
-// Cloudinary multer storage for Patient Medical Scans (PDF, Images, Reports up to 30MB)
+// Cloudinary multer storage for Patient Medical Scans (PDF, Images, Reports, ZIP up to 30MB)
+const ALLOWED_SCAN_EXT_RE = /\.(pdf|jpe?g|png|docx?|zip)$/i;
+
 const scanCloudinaryStorage = new CloudinaryStorage({
   cloudinary,
   params: async (req, file) => {
@@ -106,7 +108,25 @@ const scanCloudinaryStorage = new CloudinaryStorage({
 
 const uploadScan = multer({
   storage: scanCloudinaryStorage,
-  limits: { fileSize: 30 * 1024 * 1024 } // 30 MB max
+  limits: { fileSize: 30 * 1024 * 1024 }, // 30 MB max
+  fileFilter: (req, file, cb) => {
+    const extValid = ALLOWED_SCAN_EXT_RE.test(file.originalname || '');
+    const mimeValid = file.mimetype && (
+      file.mimetype.startsWith('image/') ||
+      file.mimetype === 'application/pdf' ||
+      file.mimetype === 'application/zip' ||
+      file.mimetype === 'application/x-zip-compressed' ||
+      file.mimetype === 'application/x-zip' ||
+      file.mimetype === 'multipart/x-zip' ||
+      file.mimetype === 'application/msword' ||
+      file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+    if (extValid || mimeValid) {
+      cb(null, true);
+    } else {
+      cb(new Error('Unsupported file format. Allowed: PDF, JPG, PNG, DOC, DOCX, ZIP.'));
+    }
+  }
 });
 
 // ─── Express Setup ─────────────────────────────────────────────────────────────
@@ -211,12 +231,18 @@ app.post('/api/upload', upload.single('image'), (req, res) => {
 });
 
 // ─── POST /api/upload-scan ───────────────────────────────────────────────────
-// Patient uploads a medical scan/report (PDF, JPG, PNG, DOC) -> Cloudinary
+// Patient uploads a medical scan/report/archive (PDF, JPG, PNG, DOC, DOCX, ZIP) -> Cloudinary
 // Returns { success: true, url, name, size }
 app.post('/api/upload-scan', (req, res) => {
   uploadScan.single('scan')(req, res, (err) => {
     if (err) {
       console.error('❌ Cloudinary scan upload error:', err.message);
+      if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ success: false, error: 'File too large. Maximum allowed size is 30 MB.' });
+      }
+      if (err.message && err.message.startsWith('Unsupported file format')) {
+        return res.status(400).json({ success: false, error: err.message });
+      }
       return res.status(500).json({ success: false, error: err.message || 'File upload failed' });
     }
     if (!req.file) {
@@ -437,6 +463,9 @@ app.post('/api/send-email', async (req, res) => {
 
   // Format Cloudinary Scan URLs for Doctor Email (HTML + Plain text)
   const scansList = Array.isArray(scanUrls) ? scanUrls.filter(s => s && s.url) : [];
+  const isZipScan = (s) =>
+    (s.name && s.name.toLowerCase().endsWith('.zip')) ||
+    (s.url && s.url.toLowerCase().endsWith('.zip'));
   
   let scansHtml = '';
   if (scansList.length > 0) {
@@ -451,16 +480,18 @@ app.post('/api/send-email', async (req, res) => {
           </p>
         </div>
         <table style="width: 100%; border-collapse: collapse;">
-          ${scansList.map((s, idx) => `
+          ${scansList.map((s, idx) => {
+            const isZip = isZipScan(s);
+            return `
             <tr>
               <td style="padding: 8px 0; border-top: ${idx > 0 ? '1px dashed #a5f3fc' : 'none'};">
                 <div style="margin-bottom: 6px;">
-                  <strong style="color: #0f172a; font-size: 14px;">📄 Scan ${idx + 1}: ${s.name || 'Medical Scan'}</strong>
+                  <strong style="color: #0f172a; font-size: 14px;">${isZip ? `📦 ZIP Archive ${idx + 1}` : `📄 Scan ${idx + 1}`}: ${s.name || 'Medical Scan'}</strong>
                   ${s.size ? `<span style="color: #64748b; font-size: 12px; margin-left: 6px;">(${s.size})</span>` : ''}
                 </div>
                 <div>
                   <a href="${s.url}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #0891b2; color: #ffffff !important; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; font-size: 13.5px; box-shadow: 0 2px 4px rgba(8, 145, 178, 0.25);">
-                    📥 View / Download Patient Scan
+                    ${isZip ? '📥 Download ZIP Archive' : '📥 View / Download Patient Scan'}
                   </a>
                 </div>
                 <div style="margin-top: 6px; font-size: 11px; color: #64748b; word-break: break-all;">
@@ -468,7 +499,8 @@ app.post('/api/send-email', async (req, res) => {
                 </div>
               </td>
             </tr>
-          `).join('')}
+          `;
+          }).join('')}
         </table>
       </div>
     `;
@@ -477,7 +509,7 @@ app.post('/api/send-email', async (req, res) => {
   let fullTextMessage = messageBody;
   if (scansList.length > 0) {
     fullTextMessage += '\n\nPATIENT SCANS (DIRECT CLOUD DOWNLOAD LINKS):\n==================================================\n' +
-      scansList.map((s, i) => `${i + 1}. ${s.name || 'Scan'} (${s.size || 'N/A'})\n   Download Link: ${s.url}`).join('\n\n') +
+      scansList.map((s, i) => `${i + 1}. ${isZipScan(s) ? '[ZIP Archive] ' : ''}${s.name || 'Scan'} (${s.size || 'N/A'})\n   Download Link: ${s.url}`).join('\n\n') +
       '\n==================================================';
   }
 
