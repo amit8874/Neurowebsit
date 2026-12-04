@@ -19,7 +19,15 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-9VH0PZCRLT');
+      let trackPage = location.pathname !== '/booking-complete';
+      if (!trackPage) {
+        try {
+          trackPage = sessionStorage.getItem('dewansh_booking_complete') === '1';
+        } catch {
+          // A direct visit with storage blocked is not a completed booking.
+        }
+      }
+      if (trackPage) gtag('config', 'G-9VH0PZCRLT');
     </script>
   </head>
   <body>
