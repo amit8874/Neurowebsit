@@ -104,6 +104,8 @@ export default function BookingModal({ isOpen, onClose }) {
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
+  const [paymentAttempt, setPaymentAttempt] = useState(null);
+  const [paymentMessage, setPaymentMessage] = useState('');
 
   if (!isOpen) return null;
 
@@ -153,7 +155,7 @@ export default function BookingModal({ isOpen, onClose }) {
 
   // Notify Doctor via EmailJS (direct to Gmail)
   const notifyDoctorViaEmail = async (bookingData) => {
-    const subjectLine = `🚨 NEW BOOKING CONFIRMED: ${bookingData.name} - ₹${fee} Paid (${bookingData.consultationMode === 'online' ? 'Online Video' : 'Offline OPD'})`;
+    const subjectLine = `🚨 NEW BOOKING CONFIRMED: ${bookingData.name} - ${bookingData.feePaid} Paid (${bookingData.consultationMode === 'online' ? 'Online Video' : 'Offline OPD'})`;
     const messageBody =
 `APPOINTMENT BOOKING DETAILS
 ==================================================
@@ -166,7 +168,7 @@ Specialization : ${getConsultLabel(bookingData.consultationType)}
 Date & Slot    : ${bookingData.date} | ${getTimeSlotLabel(bookingData.consultationMode, bookingData.timeSlot)}
 Clinical Notes : ${bookingData.notes || 'None provided'}
 Payment ID     : ${bookingData.paymentId}
-Amount Paid    : ₹${fee}
+Amount Paid    : ${bookingData.feePaid}
 Files Attached : ${bookingData.filesCount || 0}
 ==================================================
 Please follow up with the patient at your earliest convenience.`;
@@ -183,140 +185,108 @@ Please follow up with the patient at your earliest convenience.`;
         specialization: getConsultLabel(bookingData.consultationType),
         date: bookingData.date,
         timeSlot: getTimeSlotLabel(bookingData.consultationMode, bookingData.timeSlot),
-        feePaid: `₹${fee}`,
+        feePaid: bookingData.feePaid,
         paymentId: bookingData.paymentId
       }
-    });
+    }, { keepalive: true });
   };
 
-  // Trigger Razorpay Payment
+  const postCheckout = async (path, data) => {
+    const response = await fetch(`${API_BASE}/api/bookings/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(25_000)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'The booking service is temporarily unavailable.');
+    return result;
+  };
+
+  const confirmAppointment = async (attempt) => {
+    setPaymentAttempt(attempt);
+    setIsLoading(true);
+    setPaymentMessage('');
+
+    try {
+      const result = await postCheckout('confirm', attempt);
+      if (result.pending) {
+        setPaymentMessage('Razorpay has authorized the payment. Wait a moment, then select Check Payment Status. Please do not pay again.');
+        return;
+      }
+      if (!result.success) throw new Error('The appointment could not be verified.');
+
+      const bookingRecord = {
+        ...attempt.booking,
+        id: result.id,
+        paymentId: attempt.checkout.razorpay_payment_id,
+        feePaid: result.feePaid,
+        consultationTypeLabel: getConsultLabel(attempt.booking.consultationType)
+      };
+
+      setAllBookings(previous => [bookingRecord, ...previous]);
+      if (result.notify) void notifyDoctorViaEmail(bookingRecord);
+
+      try {
+        sessionStorage.setItem('dewansh_booking_complete', '1');
+        window.location.assign('/booking-complete');
+      } catch {
+        setConfirmedBooking(bookingRecord);
+        setStep(3);
+      }
+    } catch (error) {
+      setPaymentMessage(`${error.message} Keep your payment reference and do not make a second payment.`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleRazorpayPayment = async () => {
     setIsLoading(true);
-    const razorpayKey = (import.meta.env.VITE_RAZORPAY_KEY_ID || import.meta.env.RAZORPAY_KEY_ID || 'rzp_live_SgoRtYO7JP8Gbi').trim();
+    setPaymentMessage('');
+    const booking = { ...formData, filesCount: selectedFiles.length };
 
-    if (!razorpayKey || razorpayKey.includes('YOUR_KEY_HERE')) {
-      alert('Razorpay Key ID is missing in .env.\n\nPlease open the .env file in the project root, set VITE_RAZORPAY_KEY_ID=your_key_id (e.g. rzp_live_...), and restart npm run dev.');
-      setIsLoading(false);
-      return;
-    }
-
-    const sdkLoaded = await loadRazorpayScript();
-
-    if (!sdkLoaded) {
-      alert('Unable to load Razorpay Payment Gateway. Please check your network connection.');
-      setIsLoading(false);
-      return;
-    }
-
-    const options = {
-      key: razorpayKey, // Real Live Razorpay Key ID
-      amount: fee * 100, // fee in paise (₹500)
-      currency: "INR",
-      name: "Dr. Dewansh Mishra",
-      description: "Consultation Fee - Dr. Dewansh Mishra",
-      image: "https://cdn-icons-png.flaticon.com/512/3774/3774299.png",
-      handler: function (response) {
-        const paymentId = response.razorpay_payment_id;
-        if (!paymentId) {
-          setIsLoading(false);
-          alert('No payment reference was returned. Please contact the clinic before trying again.');
-          return;
-        }
-        completeBookingProcess(paymentId);
-      },
-      prefill: {
-        name: formData.name,
-        email: formData.email || 'patient@example.com',
-        contact: formData.phone
-      },
-      notes: {
-        specialization: getConsultLabel(formData.consultationType),
-        doctor: "Dr. Dewansh Mishra - Brain & Spine Vascular Specialist",
-        fee: `₹${fee}`
-      },
-      theme: {
-        color: "#06b6d4"
-      },
-      modal: {
-        ondismiss: function () {
-          setIsLoading(false);
-        }
+    try {
+      if (!await loadRazorpayScript()) {
+        throw new Error('Unable to load Razorpay Checkout. Please try again.');
       }
-    };
-
-    try {
-      const razorpayInstance = new window.Razorpay(options);
-      razorpayInstance.on('payment.failed', function (res) {
-        const desc = res.error?.description || res.error?.reason || '';
-        if (desc.includes('401') || desc.includes('Unauthorized') || desc.includes('key_id')) {
-          alert('Razorpay 401 Unauthorized Error:\n\nThe Key ID provided in .env is not authorized or invalid on Razorpay.\n\nPlease verify that your VITE_RAZORPAY_KEY_ID in .env is an active Live Key (rzp_live_...) from your Razorpay Dashboard.');
-        } else {
-          alert('Payment Notification: ' + (desc || 'Transaction cancelled or closed'));
-        }
-        setIsLoading(false);
+      const { orderId, keyId, amount, proof } = await postCheckout('order', {
+        booking,
+        displayedAmount: Math.round(Number(fee) * 100)
       });
-      razorpayInstance.open();
-      setIsLoading(false);
-    } catch (err) {
-      console.error('Razorpay invocation error:', err);
-      alert('Could not launch Razorpay checkout. Please verify VITE_RAZORPAY_KEY_ID in your .env file.');
-      setIsLoading(false);
-    }
-  };
-
-  // On Successful Payment Completion
-  const completeBookingProcess = async (paymentId) => {
-    const bookingRecord = {
-      id: 'DM-' + Math.floor(100000 + Math.random() * 900000),
-      ...formData,
-      consultationTypeLabel: getConsultLabel(formData.consultationType),
-      paymentId: paymentId,
-      feePaid: `₹${fee}`,
-      status: 'Paid & Confirmed',
-      filesCount: selectedFiles.length,
-      timestamp: new Date().toLocaleString()
-    };
-
-    try {
-      const response = await fetch(`${API_BASE}/api/bookings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bookingRecord)
+      const checkout = new window.Razorpay({
+        key: keyId,
+        order_id: orderId,
+        amount,
+        currency: 'INR',
+        name: 'Dr. Dewansh Mishra',
+        description: 'Appointment consultation fee',
+        prefill: { name: booking.name, email: booking.email, contact: booking.phone },
+        theme: { color: '#06b6d4' },
+        handler(response) {
+          void confirmAppointment({ booking, orderId, amount, proof, checkout: response });
+        },
+        modal: { ondismiss: () => setIsLoading(false) }
       });
-      if (!response.ok || !(await response.json()).success) {
-        throw new Error('The booking server did not confirm the reservation.');
-      }
+      checkout.on('payment.failed', () => {
+        setPaymentMessage('Razorpay could not complete the payment. If your bank shows a debit, contact the clinic before trying again.');
+      });
+      checkout.open();
     } catch (error) {
-      console.error('Failed to save booking:', error);
-      setConfirmedBooking({ ...bookingRecord, reservationFailed: true });
+      setPaymentMessage(error.message);
       setIsLoading(false);
-      setStep(3);
-      return;
-    }
-
-    try {
-      const saved = JSON.parse(localStorage.getItem('dewansh_bookings') || '[]');
-      localStorage.setItem('dewansh_bookings', JSON.stringify([bookingRecord, ...saved]));
-    } catch (error) {
-      console.error('Failed to update local bookings:', error);
-    }
-
-    setAllBookings(prev => [bookingRecord, ...prev]);
-    await notifyDoctorViaEmail(bookingRecord);
-
-    try {
-      sessionStorage.setItem('dewansh_booking_complete', '1');
-      window.location.assign('/booking-complete');
-    } catch {
-      setConfirmedBooking(bookingRecord);
-      setIsLoading(false);
-      setStep(3);
     }
   };
 
   const handleResetAndClose = () => {
+    if (paymentAttempt && step !== 3) {
+      onClose();
+      return;
+    }
     setStep(1);
     setConfirmedBooking(null);
+    setPaymentAttempt(null);
+    setPaymentMessage('');
     setFormData({
       name: '',
       phone: '',
@@ -1011,11 +981,17 @@ Please follow up with the patient at your earliest convenience.`;
               <span>Secured 256-bit payment encryption (UPI, Credit/Debit Cards, NetBanking). Doctor will be notified immediately upon payment.</span>
             </div>
 
+            {paymentMessage && <p role="status">{paymentMessage}</p>}
+            {paymentAttempt?.checkout?.razorpay_payment_id && (
+              <p>Payment reference: {paymentAttempt.checkout.razorpay_payment_id}</p>
+            )}
+
             {/* Action Buttons */}
             <div style={{ display: 'flex', gap: '12px', marginTop: '6px' }}>
               <button
                 type="button"
                 onClick={() => setStep(1)}
+                disabled={Boolean(paymentAttempt)}
                 className="btn btn-secondary"
                 style={{ padding: '12px 18px', fontSize: '0.9rem' }}
               >
@@ -1023,11 +999,11 @@ Please follow up with the patient at your earliest convenience.`;
               </button>
               <button
                 type="button"
-                onClick={handleRazorpayPayment}
+                onClick={() => paymentAttempt ? confirmAppointment(paymentAttempt) : handleRazorpayPayment()}
                 className="btn btn-primary"
                 style={{ flex: 1, padding: '12px', fontSize: '0.95rem', boxShadow: 'var(--shadow-glow)' }}
               >
-                Proceed to Pay ₹{fee}
+                {paymentAttempt ? 'Check Payment Status' : `Proceed to Pay ₹${fee}`}
               </button>
             </div>
 
@@ -1051,7 +1027,7 @@ Please follow up with the patient at your earliest convenience.`;
 
             <div>
               <h3 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                {confirmedBooking?.reservationFailed ? 'Payment received. Booking needs follow-up.' : 'Booking Confirmed & Fee Paid!'}
+                Booking Confirmed & Fee Paid!
               </h3>
               <p style={{ fontSize: '0.875rem', color: '#10b981', fontWeight: 700, marginTop: '4px', margin: 0 }}>
                 Payment Successful ({confirmedBooking?.feePaid || `₹${fee}`}) • Ref: {confirmedBooking?.id}
@@ -1098,9 +1074,7 @@ Please follow up with the patient at your earliest convenience.`;
               textAlign: 'left',
               lineHeight: '1.5'
             }}>
-              {confirmedBooking?.reservationFailed
-                  ? 'Please contact the clinic with the Razorpay payment ID shown above before attempting another payment.'
-                  : 'Your appointment and payment have been recorded. Please keep your payment reference for your records.'}
+              Your appointment and payment have been recorded. Please keep your payment reference for your records.
             </div>
 
             <button
