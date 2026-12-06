@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, CalendarRange, User, Phone, Mail, Calendar, Clock, FileText, Upload, CheckCircle2, Send, Sparkles, ShieldCheck, ArrowLeft, CreditCard, Check } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { sendDoctorEmail } from '../utils/emailService';
+import { finishCheckoutBooking } from './BookingComplete';
 import { API_BASE } from '../utils/apiConfig';
 
 // Dynamic Razorpay SDK Loader
@@ -151,44 +151,6 @@ export default function BookingModal({ isOpen, onClose }) {
     setStep(2);
   };
 
-  // Notify Doctor via EmailJS (direct to Gmail)
-  const notifyDoctorViaEmail = async (bookingData) => {
-    const subjectLine = `🚨 NEW BOOKING CONFIRMED: ${bookingData.name} - ₹${fee} Paid (${bookingData.consultationMode === 'online' ? 'Online Video' : 'Offline OPD'})`;
-    const messageBody =
-`APPOINTMENT BOOKING DETAILS
-==================================================
-Booking Ref    : ${bookingData.id}
-Patient Name   : ${bookingData.name}
-Phone          : ${bookingData.phone}
-Email          : ${bookingData.email || 'N/A'}
-Mode           : ${bookingData.consultationMode === 'online' ? 'Online Video Consultation (11:00 AM - 07:00 PM)' : 'In-Person Consultation (10:00 AM - 05:00 PM)'}
-Specialization : ${getConsultLabel(bookingData.consultationType)}
-Date & Slot    : ${bookingData.date} | ${getTimeSlotLabel(bookingData.consultationMode, bookingData.timeSlot)}
-Clinical Notes : ${bookingData.notes || 'None provided'}
-Payment ID     : ${bookingData.paymentId}
-Amount Paid    : ₹${fee}
-Files Attached : ${bookingData.filesCount || 0}
-==================================================
-Please follow up with the patient at your earliest convenience.`;
-
-    await sendDoctorEmail({
-      subjectLine,
-      patientName: bookingData.name,
-      patientPhone: bookingData.phone,
-      patientEmail: bookingData.email || 'N/A',
-      messageBody,
-      bookingDetails: {
-        bookingId: bookingData.id,
-        consultationMode: bookingData.consultationMode,
-        specialization: getConsultLabel(bookingData.consultationType),
-        date: bookingData.date,
-        timeSlot: getTimeSlotLabel(bookingData.consultationMode, bookingData.timeSlot),
-        feePaid: `₹${fee}`,
-        paymentId: bookingData.paymentId
-      }
-    });
-  };
-
   // Trigger Razorpay Payment
   const handleRazorpayPayment = async () => {
     setIsLoading(true);
@@ -208,6 +170,7 @@ Please follow up with the patient at your earliest convenience.`;
       return;
     }
 
+    let checkoutCompleted = false;
     const options = {
       key: razorpayKey, // Real Live Razorpay Key ID
       amount: fee * 100, // fee in paise (₹500)
@@ -216,13 +179,15 @@ Please follow up with the patient at your earliest convenience.`;
       description: "Consultation Fee - Dr. Dewansh Mishra",
       image: "https://cdn-icons-png.flaticon.com/512/3774/3774299.png",
       handler: function (response) {
-        const paymentId = response.razorpay_payment_id;
+        if (checkoutCompleted) return;
+        const paymentId = response?.razorpay_payment_id;
         if (!paymentId) {
           setIsLoading(false);
           alert('No payment reference was returned. Please contact the clinic before trying again.');
           return;
         }
-        completeBookingProcess(paymentId);
+        checkoutCompleted = true;
+        void completeBookingProcess(paymentId);
       },
       prefill: {
         name: formData.name,
@@ -277,41 +242,31 @@ Please follow up with the patient at your earliest convenience.`;
       timestamp: new Date().toLocaleString()
     };
 
-    try {
-      const response = await fetch(`${API_BASE}/api/bookings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bookingRecord)
-      });
-      if (!response.ok || !(await response.json()).success) {
-        throw new Error('The booking server did not confirm the reservation.');
-      }
-    } catch (error) {
-      console.error('Failed to save booking:', error);
-      setConfirmedBooking({ ...bookingRecord, reservationFailed: true });
-      setIsLoading(false);
-      setStep(3);
-      return;
-    }
+    const checkout = {
+      booking: bookingRecord,
+      slotLabel: getTimeSlotLabel(bookingRecord.consultationMode, bookingRecord.timeSlot)
+    };
 
     try {
-      const saved = JSON.parse(localStorage.getItem('dewansh_bookings') || '[]');
-      localStorage.setItem('dewansh_bookings', JSON.stringify([bookingRecord, ...saved]));
-    } catch (error) {
-      console.error('Failed to update local bookings:', error);
-    }
-
-    setAllBookings(prev => [bookingRecord, ...prev]);
-    await notifyDoctorViaEmail(bookingRecord);
-
-    try {
+      sessionStorage.setItem('dewansh_checkout_booking', JSON.stringify(checkout));
       sessionStorage.setItem('dewansh_booking_complete', '1');
       window.location.assign('/booking-complete');
+      return;
     } catch {
-      setConfirmedBooking(bookingRecord);
-      setIsLoading(false);
-      setStep(3);
+      // Keep the receipt available when the browser blocks session storage or navigation.
+      try {
+        sessionStorage.removeItem('dewansh_checkout_booking');
+        sessionStorage.removeItem('dewansh_booking_complete');
+      } catch {
+        // Session storage may be unavailable.
+      }
     }
+
+    const saved = await finishCheckoutBooking(checkout);
+    if (saved) setAllBookings(previous => [bookingRecord, ...previous]);
+    setConfirmedBooking({ ...bookingRecord, reservationFailed: !saved });
+    setIsLoading(false);
+    setStep(3);
   };
 
   const handleResetAndClose = () => {
