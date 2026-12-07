@@ -3,6 +3,23 @@ import { CheckCircle2 } from 'lucide-react';
 import { API_BASE } from '../utils/apiConfig';
 import { sendDoctorEmail } from '../utils/emailService';
 
+async function trackPaidAppointment(paymentId) {
+  if (typeof paymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(paymentId)) return;
+
+  try {
+    // Give Ads a stable deduplication key without exposing the Razorpay reference.
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(paymentId));
+    const transactionId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    window.dataLayer ??= [];
+    window.dataLayer.push({
+      event: 'paid_appointment_confirmed',
+      appointment_transaction_id: transactionId,
+    });
+  } catch {
+    // Analytics must never interfere with the booking confirmation.
+  }
+}
+
 export async function finishCheckoutBooking({ booking, slotLabel }) {
   try {
     const response = await fetch(`${API_BASE}/api/bookings`, {
@@ -50,6 +67,7 @@ export async function finishCheckoutBooking({ booking, slotLabel }) {
     bookingDetails
   });
 
+  void trackPaidAppointment(booking.paymentId);
   return true;
 }
 
