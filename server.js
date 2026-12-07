@@ -9,6 +9,7 @@ import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { servicePages } from './service-pages.js';
 
 dotenv.config();
 
@@ -697,12 +698,34 @@ app.get('/api/health', async (_, res) => {
 // ─── Serve Frontend in Production (if dist/ exists) ───────────────────────────
 const distDir = join(__dirname, 'dist');
 if (existsSync(distDir)) {
-  app.use(express.static(distDir));
+  const publicPages = new Map([
+    ['/', 'index.html'],
+    ['/booking-complete', 'index.html'],
+    ...servicePages.map(({ slug }) => [`/${slug}`, `${slug}/index.html`]),
+  ]);
+
   app.use((req, res, next) => {
-    if (req.path.startsWith('/api')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+
+    const path = req.path.toLowerCase().replace(/\/index\.html$|\/+$/g, '') || '/';
+    const file = publicPages.get(path);
+    if (!file) return next();
+
+    if (req.path !== path) {
+      return res.redirect(308, path + req.url.slice(req.path.length));
+    }
+    if (path === '/booking-complete') {
+      res.set({ 'X-Robots-Tag': 'noindex', 'Cache-Control': 'private, no-store' });
+    }
+    res.sendFile(join(distDir, file));
+  });
+
+  app.use(express.static(distDir, { index: false, redirect: false }));
+  app.use((req, res) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) {
       return res.status(404).json({ success: false, error: 'API endpoint not found' });
     }
-    res.sendFile(join(distDir, 'index.html'));
+    res.status(404).sendFile(join(distDir, '404.html'));
   });
 }
 
