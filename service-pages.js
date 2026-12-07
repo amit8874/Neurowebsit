@@ -6,19 +6,23 @@ export const servicePages = [
   {
     slug: 'lucknow-opd',
     label: 'Lucknow OPD',
+    cardDetail: 'In-person visits',
+    search: 'hospital clinic OPD offline in person appointment',
     heading: 'In-person neurovascular consultation in Lucknow',
     title: 'Neurovascular OPD in Lucknow | Dr. Dewansh Mishra',
-    description: 'Book an in-person consultation with Dr. Dewansh Mishra at Apollomedics in Lucknow for brain, neck and spine blood vessel concerns.',
-    intro: 'Meet Dr. Dewansh Mishra, an interventional neuroradiologist, at Apollomedics Super Speciality Hospital in Lucknow. The clinic reviews referrals and imaging for brain, neck and spine blood vessel conditions.',
+    description: 'Book an in-person consultation with Dr. Dewansh Mishra in Lucknow for brain, neck and spine blood vessel concerns.',
+    intro: 'Meet Dr. Dewansh Mishra, an interventional neuroradiologist, in Lucknow. The clinic reviews referrals and imaging for brain, neck and spine blood vessel conditions.',
     sections: [
       ['What to bring', 'Bring the original MRI, CT or angiography images and reports, any referral or discharge summary, and a current medication list. If you have earlier imaging, bring it for comparison.'],
-      ['How to book', 'Open the appointment form and choose In-Person OPD to review the current fee and available slots. For the hospital’s booking channel, use the Apollo profile below.'],
+      ['How to book', 'Open the appointment form and choose In-Person OPD to review the current fee and available slots.'],
     ],
     action: ['Open OPD booking', '/#booking'],
   },
   {
     slug: 'online-consultation',
     label: 'Video consultation',
+    cardDetail: 'Consult from home',
+    search: 'online teleconsultation telemedicine video call booking',
     heading: 'Online neurovascular consultation',
     title: 'Online Neurovascular Consultation | Dr. Dewansh Mishra',
     description: 'Book a video consultation with Dr. Dewansh Mishra to discuss an existing diagnosis, scan findings or planned neurovascular follow-up.',
@@ -32,6 +36,8 @@ export const servicePages = [
   {
     slug: 'neuroreview-second-opinion',
     label: 'NeuroReview scan opinion',
+    cardDetail: 'MRI, CT and angiography',
+    search: 'neuro review imaging report scan MRI CT DSA second opinion',
     heading: 'NeuroReview brain and spine scan second opinion',
     title: 'Brain & Spine Scan Second Opinion | NeuroReview',
     description: 'Learn about NeuroReview, Dr. Dewansh Mishra’s second-opinion service for brain and spine MRI, CT and angiography.',
@@ -45,6 +51,8 @@ export const servicePages = [
   {
     slug: 'brain-aneurysm-treatment-lucknow',
     label: 'Brain aneurysm',
+    cardDetail: 'Coiling and flow diversion',
+    search: 'coiling flow diverter cerebral intracranial aneurysm',
     heading: 'Brain aneurysm consultation in Lucknow',
     title: 'Brain Aneurysm Consultation in Lucknow | Dr. Dewansh Mishra',
     description: 'Discuss a brain aneurysm diagnosis, imaging and options such as monitoring, coiling or flow diversion with Dr. Dewansh Mishra in Lucknow.',
@@ -58,6 +66,8 @@ export const servicePages = [
   {
     slug: 'stroke-intervention-lucknow',
     label: 'Stroke intervention',
+    cardDetail: 'Treatment and planned follow-up',
+    search: 'stroke thrombectomy clot paralysis follow up',
     heading: 'Stroke intervention and follow-up in Lucknow',
     title: 'Stroke Intervention in Lucknow | Dr. Dewansh Mishra',
     description: 'Learn about the role of mechanical thrombectomy in emergency stroke care and book a planned neurovascular follow-up in Lucknow.',
@@ -72,6 +82,8 @@ export const servicePages = [
   {
     slug: 'brain-spine-avm-davf-lucknow',
     label: 'Brain and spine AVM / dAVF',
+    cardDetail: 'Vascular malformations and fistulas',
+    search: 'AVM dAVF DAVF AVF fistula embolisation embolization vascular malformation spinal',
     heading: 'Brain and spine AVM and dAVF consultation in Lucknow',
     title: 'Brain & Spine AVM and dAVF Consultation | Lucknow',
     description: 'Consult Dr. Dewansh Mishra in Lucknow about brain or spinal arteriovenous malformations, dural fistulas and neurovascular imaging.',
