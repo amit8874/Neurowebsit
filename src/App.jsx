@@ -19,6 +19,7 @@ import AdminLogin from './components/AdminLogin';
 import AdminPanel from './components/AdminPanel';
 import Footer from './components/Footer';
 import { trackPageView, trackEvent } from './utils/analytics';
+import { homeTitle, servicePages } from '../service-pages.js';
 import './App.css';
 
 function MainApp() {
@@ -74,7 +75,7 @@ function MainApp() {
   // Track virtual page views across all pages/views in Google Analytics
   useEffect(() => {
     const titles = {
-      home: 'Dr. Dewansh Mishra | Best Neuro-interventional Radiologist in Lucknow | Apollomedics',
+      home: homeTitle,
       'second-opinion': 'Second Opinion & Scan Review | Dr. Dewansh Mishra',
       gallery: 'Gallery & Cases | Dr. Dewansh Mishra',
       'patient-stories': 'Patient Stories & Recovery | Dr. Dewansh Mishra',
@@ -218,6 +219,14 @@ function MainApp() {
             <WhatIsINR onOpenBookingModal={handleOpenBookingModal} />
             <ScanOpinionEstimator onOpenBookingModal={handleOpenBookingModal} onOpenSecondOpinion={handleOpenSecondOpinion} />
             <ConditionsTreated onOpenBookingModal={handleOpenBookingModal} />
+            <nav className="container" aria-label="Consultations and services" style={{ paddingBlock: '2rem' }}>
+              <h2>Consultations and services</h2>
+              <ul style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem 1.6rem', margin: '0.8rem 0 0', paddingLeft: '1.25rem' }}>
+                {servicePages.map(({ slug, label }) => (
+                  <li key={slug}><a href={`/${slug}`} style={{ textDecoration: 'underline' }}>{label}</a></li>
+                ))}
+              </ul>
+            </nav>
             <SymptomsWarning onOpenBookingModal={handleOpenBookingModal} />
             <About onOpenBookingModal={handleOpenBookingModal} />
             <Gallery onOpenBookingModal={handleOpenBookingModal} />
