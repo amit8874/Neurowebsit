@@ -19,7 +19,8 @@ import AdminLogin from './components/AdminLogin';
 import AdminPanel from './components/AdminPanel';
 import Footer from './components/Footer';
 import { trackPageView, trackEvent } from './utils/analytics';
-import { homeTitle, servicePages } from '../service-pages.js';
+import { homeTitle } from '../service-pages.js';
+import ServiceDirectory from './ServiceDirectory.jsx';
 import './App.css';
 
 function MainApp() {
@@ -41,6 +42,11 @@ function MainApp() {
       }
       if (hash === '#contact') {
         setIsContactModalOpen(true);
+        return;
+      }
+      if (hash === '#services') {
+        setView('home');
+        requestAnimationFrame(() => document.getElementById('services')?.scrollIntoView());
         return;
       }
       if (hash === '#second-opinion' || hash === '#submit-report-form') {
@@ -216,17 +222,10 @@ function MainApp() {
         ) : (
           <>
             <Hero onOpenSecondOpinion={handleOpenSecondOpinion} onOpenBookingModal={handleOpenBookingModal} />
+            <ServiceDirectory />
             <WhatIsINR onOpenBookingModal={handleOpenBookingModal} />
             <ScanOpinionEstimator onOpenBookingModal={handleOpenBookingModal} onOpenSecondOpinion={handleOpenSecondOpinion} />
             <ConditionsTreated onOpenBookingModal={handleOpenBookingModal} />
-            <nav className="container" aria-label="Consultations and services" style={{ paddingBlock: '2rem' }}>
-              <h2>Consultations and services</h2>
-              <ul style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem 1.6rem', margin: '0.8rem 0 0', paddingLeft: '1.25rem' }}>
-                {servicePages.map(({ slug, label }) => (
-                  <li key={slug}><a href={`/${slug}`} style={{ textDecoration: 'underline' }}>{label}</a></li>
-                ))}
-              </ul>
-            </nav>
             <SymptomsWarning onOpenBookingModal={handleOpenBookingModal} />
             <About onOpenBookingModal={handleOpenBookingModal} />
             <Gallery onOpenBookingModal={handleOpenBookingModal} />
