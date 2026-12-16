@@ -715,6 +715,8 @@ export function DataProvider({ children }) {
       });
       const json = await res.json();
       if (json.success) {
+        if (json.caseRewriteSession) sessionStorage.setItem('case_rewrite_session', json.caseRewriteSession);
+        else sessionStorage.removeItem('case_rewrite_session');
         setIsAdminLoggedIn(true);
         localStorage.setItem('dewansh_admin_token', 'true');
         return { success: true };
@@ -738,6 +740,7 @@ export function DataProvider({ children }) {
   };
 
   const logoutAdmin = () => {
+    sessionStorage.removeItem('case_rewrite_session');
     setIsAdminLoggedIn(false);
     localStorage.removeItem('dewansh_admin_token');
   };

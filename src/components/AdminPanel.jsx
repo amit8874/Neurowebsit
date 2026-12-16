@@ -1,3 +1,4 @@
+import './adminMobile.css';
 import CaseEditor from './CaseEditor';
 import React, { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
@@ -484,8 +485,22 @@ export default function AdminPanel({ onClose }) {
     setGalleryForm({ title: '', url: '' });
   };
 
+  const tabs = [
+    { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
+    { id: 'secondOpinions', label: 'NeuroReview 2nd Opinions', icon: FileCheck, count: secondOpinions.length },
+    { id: 'profile', label: 'Doctor & Hospital Info', icon: User },
+    { id: 'about', label: 'About & Credentials', icon: GraduationCap },
+    { id: 'banners', label: 'Hero Banners', icon: ImageIcon },
+    { id: 'treatments', label: 'Treatments & Care', icon: Stethoscope },
+    { id: 'stories', label: 'Patient Stories', icon: BookOpen },
+    { id: 'reviews', label: 'Patient Reviews', icon: Star },
+    { id: 'blogs', label: 'Blogs & Articles', icon: FileText },
+    { id: 'gallery', label: 'Photo Gallery', icon: Camera },
+    { id: 'custom', label: 'Custom Sections', icon: Layers }
+  ];
+
   return (
-    <div style={{
+    <div className="cms-admin" style={{
       position: 'fixed',
       top: 0,
       left: 0,
@@ -523,7 +538,7 @@ export default function AdminPanel({ onClose }) {
       )}
 
       {/* Admin Header Navbar */}
-      <header style={{
+      <header className="cms-header" style={{
         backgroundColor: '#0f172a',
         borderBottom: '1px solid #1e293b',
         padding: '16px 28px',
@@ -603,9 +618,15 @@ export default function AdminPanel({ onClose }) {
       </header>
 
       {/* Main Admin Sidebar & Body */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className="cms-layout" style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        <label className="cms-mobile-menu">
+          <span>CMS section</span>
+          <select value={activeTab} onChange={event => setActiveTab(event.target.value)}>
+            {tabs.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}
+          </select>
+        </label>
         {/* Sidebar */}
-        <aside style={{
+        <aside className="cms-sidebar" style={{
           width: '260px',
           backgroundColor: '#0b1120',
           borderRight: '1px solid #1e293b',
@@ -614,19 +635,7 @@ export default function AdminPanel({ onClose }) {
           flexDirection: 'column',
           gap: '6px'
         }}>
-          {[
-            { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
-            { id: 'secondOpinions', label: 'NeuroReview 2nd Opinions', icon: FileCheck, count: secondOpinions.length },
-            { id: 'profile', label: 'Doctor & Hospital Info', icon: User },
-            { id: 'about', label: 'About & Credentials', icon: GraduationCap },
-            { id: 'banners', label: 'Hero Banners', icon: ImageIcon },
-            { id: 'treatments', label: 'Treatments & Care', icon: Stethoscope },
-            { id: 'stories', label: 'Patient Stories', icon: BookOpen },
-            { id: 'reviews', label: 'Patient Reviews', icon: Star },
-            { id: 'blogs', label: 'Blogs & Articles', icon: FileText },
-            { id: 'gallery', label: 'Photo Gallery', icon: Camera },
-            { id: 'custom', label: 'Custom Sections', icon: Layers }
-          ].map(tab => {
+          {tabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -673,7 +682,7 @@ export default function AdminPanel({ onClose }) {
         </aside>
 
         {/* Content Body */}
-        <main style={{
+        <main className="cms-main" style={{
           flex: 1,
           padding: '28px',
           overflowY: 'auto',
@@ -2733,7 +2742,7 @@ export default function AdminPanel({ onClose }) {
                     <button type="button" onClick={() => { setIsAddingStory(false); setEditingStory(null); setStoryForm({ title: '', subtitle: '', category: '', categoryTag: '', summary: '', image: '', timeframe: '', outcome: '' }); }} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={18} /></button>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
+                  <div className="cms-form-columns" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px' }}>Headline Title</label>
                       <input
@@ -2779,7 +2788,7 @@ export default function AdminPanel({ onClose }) {
                     />
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
+                  <div className="cms-form-columns" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px' }}>Case Image (Upload File from Device or Paste URL)</label>
                       <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -3169,7 +3178,7 @@ export default function AdminPanel({ onClose }) {
 
           {/* TAB 7: BLOGS */}
           {activeTab === 'blogs' && (
-            <div>
+            <div className="cms-blogs">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
                   <h1 style={{ fontSize: '22px', fontWeight: '800', margin: '0 0 6px 0', color: '#f8fafc' }}>
@@ -3271,7 +3280,7 @@ export default function AdminPanel({ onClose }) {
                     </button>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
+                  <div className="cms-form-columns" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '12px', color: '#94a3b8', marginBottom: '6px' }}>Article Title *</label>
                       <input
@@ -3488,7 +3497,7 @@ export default function AdminPanel({ onClose }) {
               {/* Blog List */}
               <div style={{ display: 'grid', gap: '16px' }}>
                 {blogs.map((b) => (
-                  <div key={b.id} style={{
+                  <div key={b.id} className="cms-blog-card" style={{
                     backgroundColor: '#0f172a',
                     border: '1px solid #1e293b',
                     borderRadius: '14px',

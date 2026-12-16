@@ -9,6 +9,7 @@ import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { issueCaseRewriteSession, rewriteCase } from './case-rewrite.js';
 import { servicePages } from './service-pages.js';
 
 dotenv.config();
@@ -426,12 +427,14 @@ app.post('/api/admin/login', (req, res) => {
 
   if (validEmails.includes(email.toLowerCase().trim()) && password === validPassword) {
     console.log(`🔐 Admin login successful: ${email}`);
-    res.json({ success: true });
+    res.json({ success: true, caseRewriteSession: issueCaseRewriteSession() });
   } else {
     console.warn(`⚠️  Failed admin login attempt: ${email}`);
     res.status(401).json({ success: false, message: 'Invalid Admin Email or Password' });
   }
 });
+
+app.post('/api/admin/case-rewrite', rewriteCase);
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  EMAIL API
