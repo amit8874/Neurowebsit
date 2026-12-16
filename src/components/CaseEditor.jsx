@@ -1,3 +1,4 @@
+import { API_BASE } from '../utils/apiConfig';
 import { CaseFigures } from './CaseFigures';
 import React, { useEffect, useState } from 'react';
 import { getCleanSummary, parseBlogContent, renderFormattedText } from '../utils/blogFormatter';
@@ -11,7 +12,7 @@ const sections = [
   ['lesson', 'Teaching point'],
 ];
 const blank = () => ({
-  id: crypto.randomUUID(), title: '', figures: [],
+  id: crypto.randomUUID(), title: '', notes: '', figures: [],
   ...Object.fromEntries(sections.map(([key]) => [key, ''])),
 });
 
@@ -57,6 +58,7 @@ export default function CaseEditor({ author, publishCase, uploadImage, notify })
   const [draft, setDraft] = useState(null);
   const [preview, setPreview] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [deidentified, setDeidentified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -68,6 +70,7 @@ export default function CaseEditor({ author, publishCase, uploadImage, notify })
     setDraft(item);
     setPreview(false);
     setConfirmed(false);
+    setDeidentified(false);
     setError('');
   };
   const edit = (key, value) => setDraft(current => ({ ...current, [key]: value }));
@@ -105,10 +108,37 @@ export default function CaseEditor({ author, publishCase, uploadImage, notify })
     });
   }
 
-  const content = draft ? sections.flatMap(([key, label]) => {
-    const value = draft[key].trim();
-    return value ? parseBlogContent(`## ${label}\n\n${value}`) : [];
-  }) : [];
+  const originalNotes = draft ? [
+    draft.notes?.trim(),
+    ...sections.flatMap(([key, label]) => {
+      const value = draft[key]?.trim();
+      return value ? [`## ${label}\n\n${value}`] : [];
+    }),
+  ].filter(Boolean).join('\n\n') : '';
+  const article = draft?.article ?? originalNotes;
+  const content = parseBlogContent(article);
+
+  async function generateArticle() {
+    await run(async () => {
+      await save(draft);
+      const response = await fetch(`${API_BASE}/api/admin/case-rewrite`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionStorage.getItem('case_rewrite_session') || ''}`,
+        },
+        body: JSON.stringify({
+          notes: originalNotes, captions: draft.figures.map(figure => figure.caption), deidentified,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not rewrite the case.');
+      const updated = { ...draft, article: result.text };
+      setDraft(updated);
+      await save(updated);
+      notify('Teaching draft ready to edit and review');
+    });
+  }
 
   async function publish() {
     await run(async () => {
@@ -160,9 +190,13 @@ export default function CaseEditor({ author, publishCase, uploadImage, notify })
       <legend>{preview ? 'Review case before publishing' : 'Case draft'}</legend>
       {preview ? <>
         <h2>{draft.title}</h2>
-        {sections.map(([key, label]) => <React.Fragment key={key}>
-          {draft[key].trim() && <><h3>{label}</h3><p className="case-text">{renderFormattedText(draft[key])}</p></>}
-        </React.Fragment>)}
+        {content.map((block, index) => {
+          if (block.type === 'heading') return <h3 key={index}>{renderFormattedText(block.text)}</h3>;
+          if (block.type === 'list') return <ul key={index}>{block.items.map((item, itemIndex) =>
+            <li key={itemIndex}>{renderFormattedText(item)}</li>)}</ul>;
+          if (block.type === 'highlight') return <blockquote key={index}>{renderFormattedText(block.text)}</blockquote>;
+          return <p key={index}>{renderFormattedText(block.text)}</p>;
+        })}
         <CaseFigures figures={draft.figures} />
         <label className="case-confirm"><input type="checkbox" checked={confirmed}
           onChange={event => setConfirmed(event.target.checked)} />
@@ -173,9 +207,16 @@ export default function CaseEditor({ author, publishCase, uploadImage, notify })
       </> : <>
         <p>Tap a field and use your phone keyboard’s microphone to dictate. Leave out patient identifiers. Drafts are saved in this browser.</p>
         <label>Case title<input value={draft.title} onChange={event => edit('title', event.target.value)} /></label>
-        {sections.map(([key, label]) => <React.Fragment key={key}>
-          <label>{label}<textarea rows={2} value={draft[key]} onChange={event => edit(key, event.target.value)} /></label>
-          {key === 'imaging' && <>
+        <label>Case notes
+          <textarea rows={5} maxLength={12000} value={draft.notes || ''} onChange={event => edit('notes', event.target.value)}
+            placeholder="Dictate what brought the patient in, what the images showed, and what made the case worth sharing." />
+        </label>
+        {sections.some(([key]) => draft[key]?.trim()) && <details>
+          <summary>Notes from your earlier draft</summary>
+          {sections.map(([key, label]) => <label key={key}>{label}
+            <textarea rows={2} value={draft[key] || ''} onChange={event => edit(key, event.target.value)} />
+          </label>)}
+        </details>}
             <p>Use de-identified photos. Check for names, dates and hospital numbers in the image itself.</p>
             <div className="case-actions">
               <label className="case-photo-input">Take photo<input type="file" accept="image/*" capture="environment" onChange={addPhotos} /></label>
@@ -188,11 +229,19 @@ export default function CaseEditor({ author, publishCase, uploadImage, notify })
               } /></label>
               <button type="button" onClick={() => edit('figures', draft.figures.filter(item => item.id !== id))}>Remove photo {index + 1}</button>
             </div>)}
-          </>}
-        </React.Fragment>)}
+        <label className="case-confirm"><input type="checkbox" checked={deidentified}
+          onChange={event => setDeidentified(event.target.checked)} />
+          I removed patient identifiers and approve sending the notes and captions to OpenAI for rewriting.
+        </label>
+        <button type="button" disabled={!deidentified || !originalNotes} onClick={generateArticle}>
+          {draft.article === undefined ? 'Generate teaching draft' : 'Regenerate from case notes'}
+        </button>
+        {draft.article !== undefined && <label>Teaching draft
+          <textarea rows={10} value={draft.article} onChange={event => edit('article', event.target.value)} />
+        </label>}
         <button type="button" onClick={() => run(async () => { await save(draft); open(null); notify('Case draft saved on this device'); })}>Save draft and close</button>
         <button type="button" disabled={!draft.title.trim() || !content.length}
-          onClick={() => run(async () => { await save(draft); setPreview(true); })}>Review draft</button>
+          onClick={() => run(async () => { await save(draft); setPreview(true); })}>{draft.article === undefined ? 'Review original notes' : 'Review teaching draft'}</button>
       </>}
       {busy && <p role="status">Working…</p>}
     </fieldset>}

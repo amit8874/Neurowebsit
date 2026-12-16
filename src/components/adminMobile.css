@@ -1,0 +1,25 @@
+.cms-mobile-menu { display: none; }
+.cms-main { min-width: 0; }
+
+@media (max-width: 720px) {
+  .cms-admin { overflow: auto !important; }
+  .cms-header { flex-wrap: wrap; gap: 10px; padding: 12px !important; }
+  .cms-header h2 { flex-wrap: wrap; }
+  .cms-header button { min-height: 44px; }
+  .cms-layout { display: block !important; overflow: visible !important; }
+  .cms-sidebar { display: none !important; }
+  .cms-mobile-menu { display: block; padding: 10px 12px; }
+  .cms-mobile-menu span { display: block; font-size: 13px; margin-bottom: 4px; }
+  .cms-mobile-menu select {
+    width: 100%; min-height: 44px; padding: 8px; font-size: 16px;
+    border-radius: 8px; border: 1px solid #475569; color: #f8fafc; background: #0f172a;
+  }
+  .cms-main { padding: 12px !important; overflow: visible !important; overflow-wrap: anywhere; }
+  .cms-main :is(input, select, textarea) { max-width: 100%; font-size: 16px !important; }
+  .cms-main textarea { min-height: 104px; }
+  .cms-form-columns { grid-template-columns: minmax(0, 1fr) !important; }
+  .cms-blog-card { flex-wrap: wrap; padding: 14px !important; }
+  .cms-blog-card button { min-height: 44px; min-width: 44px; }
+  .cms-blogs .case-editor fieldset { padding: 10px; }
+  .cms-blogs .case-editor .case-photo-input { justify-content: center; }
+}
