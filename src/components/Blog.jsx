@@ -1,3 +1,4 @@
+import { CaseFigures } from './CaseFigures';
 import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, ArrowLeft, User, Sparkles, BookOpen, ChevronRight, Stethoscope, Share2, CheckCircle2 } from 'lucide-react';
 import { useData } from '../context/DataContext';
@@ -23,7 +24,7 @@ export default function Blog({ onBack, onOpenBookingModal }) {
     const handleHash = () => {
       const hash = window.location.hash;
       if (hash.startsWith('#blog-')) {
-        const id = parseInt(hash.replace('#blog-', ''), 10);
+        const id = hash.slice('#blog-'.length);
         if (id) setSelectedBlogId(id);
       }
     };
@@ -32,7 +33,7 @@ export default function Blog({ onBack, onOpenBookingModal }) {
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
 
-  const activeBlog = blogsData.find((b) => b.id === selectedBlogId);
+  const activeBlog = blogsData.find((b) => String(b.id) === String(selectedBlogId));
 
   const handleSelectBlog = (id) => {
     setSelectedBlogId(id);
@@ -230,6 +231,7 @@ export default function Blog({ onBack, onOpenBookingModal }) {
                 }
                 return null;
               })}
+              <CaseFigures figures={activeBlog.figures} />
             </div>
 
             {/* Consultation Callout Box */}

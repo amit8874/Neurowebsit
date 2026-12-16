@@ -1,0 +1,24 @@
+.case-editor { margin-bottom: 24px; }
+.case-editor fieldset { min-width: 0; margin: 12px 0; border: 1px solid #334155; border-radius: 10px; padding: clamp(12px, 3vw, 24px); }
+.case-editor legend { padding: 0 8px; font-weight: 700; }
+.case-editor label { display: block; margin: 12px 0; }
+.case-editor textarea, .case-editor input:not([type="checkbox"], [type="file"]) {
+  display: block; width: 100%; margin-top: 5px; padding: 10px; font: inherit; font-size: 16px;
+  color: #f8fafc; background: #111827; border: 1px solid #475569; border-radius: 6px;
+}
+.case-editor button, .case-editor .case-photo-input {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
+  margin: 4px 8px 4px 0; border: 1px solid #38bdf8; border-radius: 8px;
+  background: #0c4a6e; color: white; font: inherit; cursor: pointer;
+}
+.case-editor button:disabled { opacity: .5; cursor: default; }
+.case-photo-input { position: relative; }
+.case-photo-input:focus-within { outline: 2px solid white; }
+.case-photo-input input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.case-photo img { max-width: min(100%, 240px); max-height: 180px; object-fit: contain; }
+.case-photo { margin: 14px 0; }
+.case-confirm input { margin-right: 8px; }
+.case-text { white-space: pre-wrap; }
+.case-figures figure { margin: 1.25rem 0; }
+.case-figures img { display: block; max-width: 100%; max-height: 640px; height: auto; object-fit: contain; border-radius: 8px; }
+.case-figures figcaption { margin-top: 6px; font-size: .925em; }
