@@ -835,6 +835,19 @@ export function DataProvider({ children }) {
     setBlogs(updated);
     apiSave('blogs', updated);
   };
+  const publishCase = async (item) => {
+    const latest = await apiFetchAll();
+    if (!latest) throw new Error('Could not reach the CMS. Your draft is saved and you can retry.');
+    const current = Array.isArray(latest.blogs) ? latest.blogs : blogs;
+    const updated = [item, ...current.filter(blog => blog.id !== item.id)];
+    const response = await fetch(`${API_BASE}/api/data/blogs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: updated })
+    });
+    if (!response.ok) throw new Error('The case could not be published. Your draft is saved and you can retry.');
+    setBlogs(updated);
+  };
   const updateBlog = (id, updatedItem) => {
     const updated = blogs.map(b => b.id === id ? { ...b, ...updatedItem } : b);
     setBlogs(updated);
@@ -906,6 +919,7 @@ export function DataProvider({ children }) {
       updatePatientStory,
       deletePatientStory,
       addBlog,
+      publishCase,
       updateBlog,
       deleteBlog,
       addCustomSection,

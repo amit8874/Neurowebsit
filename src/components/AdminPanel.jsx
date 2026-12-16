@@ -1,3 +1,4 @@
+import CaseEditor from './CaseEditor';
 import React, { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { API_BASE } from '../utils/apiConfig';
@@ -72,6 +73,7 @@ export default function AdminPanel({ onClose }) {
     updatePatientStory,
     deletePatientStory,
     addBlog,
+    publishCase,
     updateBlog,
     deleteBlog,
     addCustomSection,
@@ -3168,7 +3170,7 @@ export default function AdminPanel({ onClose }) {
           {/* TAB 7: BLOGS */}
           {activeTab === 'blogs' && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
                   <h1 style={{ fontSize: '22px', fontWeight: '800', margin: '0 0 6px 0', color: '#f8fafc' }}>
                     Medical Articles & Patient Blogs
@@ -3209,6 +3211,13 @@ export default function AdminPanel({ onClose }) {
                   <Plus size={16} /> Create New Blog
                 </button>
               </div>
+
+              <CaseEditor
+                author={siteInfo.doctorName || 'Dr. Dewansh Mishra'}
+                publishCase={publishCase}
+                uploadImage={uploadImage}
+                notify={notify}
+              />
 
               {/* Form */}
               {(isAddingBlog || editingBlog) && (
