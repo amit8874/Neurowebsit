@@ -70,6 +70,13 @@ export default function Navbar({ onOpenSecondOpinion, onOpenGallery, onOpenPatie
       shadow: '0 4px 14px rgba(225, 29, 72, 0.45)'
     },
     {
+      label: 'Research & Consulting',
+      href: '/research-consulting',
+      bg: '#115e59',
+      hoverBg: '#0f766e',
+      shadow: '0 4px 14px rgba(15, 118, 110, 0.4)'
+    },
+    {
       label: 'Contact',
       href: '#contact',
       isContact: true,
@@ -81,6 +88,8 @@ export default function Navbar({ onOpenSecondOpinion, onOpenGallery, onOpenPatie
 
   const handleNavClick = (linkItem) => {
     const targetHref = typeof linkItem === 'object' ? linkItem.href : linkItem;
+    if (targetHref.startsWith('/')) return;
+
     const isMedia = typeof linkItem === 'object' && linkItem.isGallery;
     const isStories = typeof linkItem === 'object' && linkItem.isPatientStories;
     const isBlogLink = typeof linkItem === 'object' && linkItem.isBlog;

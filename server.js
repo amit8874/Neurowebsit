@@ -704,6 +704,7 @@ if (existsSync(distDir)) {
   const publicPages = new Map([
     ['/', 'index.html'],
     ['/booking-complete', 'index.html'],
+    ['/research-consulting', 'research-consulting/index.html'],
     ...servicePages.map(({ slug }) => [`/${slug}`, `${slug}/index.html`]),
   ]);
 

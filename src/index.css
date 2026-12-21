@@ -677,7 +677,7 @@ button, input, select, textarea {
   display: none;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1160px) {
   :root {
     --navbar-height: 60px;
   }

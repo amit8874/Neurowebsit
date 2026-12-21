@@ -139,3 +139,32 @@
   .service-card { transition: none; }
   .service-card:hover { transform: none; }
 }
+
+.research-enquiry { margin-top: 1rem; }
+.research-enquiry form { display: grid; gap: .9rem; max-width: 38rem; margin-block: 1.25rem; }
+.research-enquiry label { display: grid; gap: .3rem; font-weight: 650; }
+.research-enquiry input, .research-enquiry textarea {
+  width: 100%;
+  padding: .6rem .75rem;
+  border: 1px solid #889aad;
+  border-radius: .5rem;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  font: inherit;
+  font-weight: 400;
+}
+.research-enquiry textarea { resize: vertical; }
+.research-enquiry button {
+  justify-self: start;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  padding: .55rem 1rem;
+  background: #0f766e;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.research-enquiry button:hover { background: #115e59; }
+.research-enquiry :is(input, textarea, button):focus-visible { outline: 2px solid #0f766e; outline-offset: 3px; }

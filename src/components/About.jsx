@@ -141,6 +141,7 @@ export default function About() {
                 </div>
               </div>
             ))}
+            <a href="/research-consulting" style={{ color: 'var(--accent-teal)', fontWeight: 700 }}>Research &amp; Consulting →</a>
           </div>
         );
       default:

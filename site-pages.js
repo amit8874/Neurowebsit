@@ -1,3 +1,4 @@
+import { researchConsultingContent } from './research-consulting.js';
 import { readFileSync } from 'node:fs';
 import { homeTitle, servicePages, siteOrigin } from './service-pages.js';
 
@@ -23,6 +24,7 @@ const serviceNavigation = `<header class="service-page__header">
     </a>
     <div class="service-page__nav-links">
       <a href="/#services">Services</a>
+      <a href="/research-consulting">Research &amp; Consulting</a>
       <a href="/#contact">Contact</a>
       <a class="service-page__button" href="/#booking">Book Appointment</a>
     </div>
@@ -39,7 +41,7 @@ const relatedCards = pages => pages.map(page => `<li>
   </a>
 </li>`).join('\n');
 
-function serviceHtml(page, analytics) {
+function publicPageHtml(page, analytics, content) {
   const url = `${siteOrigin}/${page.slug}`;
   return `<!doctype html>
 <html lang="en">
@@ -59,7 +61,16 @@ function serviceHtml(page, analytics) {
 <body class="service-page">
   ${serviceNavigation}
   <main class="service-page__wrap service-page__main">
-    <nav class="service-page__crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/#services">Services</a><span aria-hidden="true">›</span><span aria-current="page">${escapeHtml(page.label)}</span></nav>
+    ${content}
+  </main>
+  ${serviceFooter}
+</body>
+</html>
+`;
+}
+
+function serviceHtml(page, analytics) {
+  return publicPageHtml(page, analytics, `<nav class="service-page__crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/#services">Services</a><span aria-hidden="true">›</span><span aria-current="page">${escapeHtml(page.label)}</span></nav>
     <article>
       <div class="service-page__hero">
         <h1>${escapeHtml(page.heading)}</h1>
@@ -74,12 +85,7 @@ function serviceHtml(page, analytics) {
         ${page.sections.map(([heading, content]) => `<section class="service-page__detail"><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(content)}</p></section>`).join('\n')}
       </div>
       <section class="service-page__related"><h2>Explore other services</h2><ul class="service-directory__grid">${relatedCards(servicePages.filter(service => service !== page))}</ul></section>
-    </article>
-  </main>
-  ${serviceFooter}
-</body>
-</html>
-`;
+    </article>`);
 }
 
 const notFoundHtml = `<!doctype html>
@@ -91,7 +97,7 @@ const notFoundHtml = `<!doctype html>
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${['/', ...servicePages.map(page => `/${page.slug}`)].map(path => `  <url><loc>${siteOrigin}${path}</loc></url>`).join('\n')}
+${['/', '/research-consulting', ...servicePages.map(page => `/${page.slug}`)].map(path => `  <url><loc>${siteOrigin}${path}</loc></url>`).join('\n')}
 </urlset>
 `;
 
@@ -112,9 +118,18 @@ export function sitePages() {
         .replace('<!-- Home SEO metadata -->', `<title>${homeTitle}</title>
     <meta name="description" content="${homeDescription}">
     <link rel="canonical" href="${siteOrigin}/">`)
-        .replace('<!-- Home service links -->', `<nav id="services" aria-label="Consultations and services"><ul>${serviceLinks(servicePages)}</ul></nav>`);
+        .replace('<!-- Home service links -->', `<nav id="services" aria-label="Consultations and services"><ul>${serviceLinks(servicePages)}<li><a href="/research-consulting">Research &amp; Consulting</a></li></ul></nav>`);
     },
     generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'research-consulting/index.html',
+        source: publicPageHtml({
+          slug: 'research-consulting',
+          title: 'Neuroimaging Research & Consulting | Dr. Dewansh Mishra',
+          description: 'Neuroimaging and neurovascular consulting for medical AI teams, device companies and clinical research organisations.',
+        }, analytics, researchConsultingContent),
+      });
       for (const page of servicePages) {
         this.emitFile({ type: 'asset', fileName: `${page.slug}/index.html`, source: serviceHtml(page, analytics) });
       }
